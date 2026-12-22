@@ -22,7 +22,7 @@
 
 using System.Reflection;
 
-[assembly: AssemblyVersion("2025.1.1")]
+[assembly: AssemblyVersion("2026.3.5")]
 [assembly: AssemblyCompany("GameDevWare")]
 [assembly: AssemblyCopyright("2025 (c) GameDevWare, Denis Zykov")]
 
