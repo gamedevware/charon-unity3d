@@ -1,3 +1,11 @@
+# 2026.3.5
+- Local resource server accepts requests only from Charon editor pages opened from Unity. Pages opened from a bookmark or on another address should be re-opened from Unity.
+- API keys are now encrypted with AES-256 and HMAC-SHA256 instead of Triple DES. Previously stored API keys are converted on first use.
+- Removed usage of internal Unity Editor APIs.
+- "Create → Game Data" uses the `Assets` folder if nothing is selected.
+- Fixed wrong plugin version displayed in settings and in the asset Inspector window.
+- Added `Third-Party Notices.txt` and a list of used external tools and online services in `README.md`.
+
 # 2026.3.4
 - Fixed editor start on Unity 6.5
 - Fixed `Please use GetAssetPath(EntityId) with the EntityId parameter type instead.` compilation error on Unity 6.5

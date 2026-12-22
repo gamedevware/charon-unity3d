@@ -1,12 +1,13 @@
 {
 	"name": "com.gamedevware.charon",
 	"displayName": "Charon: Game Data Editor",
-	"version": "2026.3.4",
+	"version": "2026.3.5",
 	"unity": "2022.3",
-	"description": "Charon is a powerful data-driven game development tool designed to streamline the creation and management of static game data within Unity. It allows both developers and game designers to efficiently model and edit game entities such as characters, items, missions, quests, and more, directly within the Unity environment. Charon simplifies the process of data manipulation, offering a user-friendly interface and automatic source code generation, which significantly reduces development time and minimizes manual coding errors.\r\n Why Choose Charon?\nCharon replaces traditional spreadsheets or config files with an in-game database, offering a structured and efficient way to manage game data. It allows developers to focus on creating engaging gameplay experiences without worrying about the technical details of data management. \r\n\n ***** This package requires .NET 8 or later to be installed. ***** ",
+	"unityRelease": "62f3",
+	"description": "Charon is a data-driven game development tool for creating and managing static game data in Unity. Developers and game designers can model and edit characters, items, missions, quests and other game entities in a browser-based editor opened from Unity, and Charon generates the C# code that loads this data in the game.\n\nThis package requires the .NET 8 SDK or later. It downloads the dotnet-charon tool from NuGet on first use. The charon.live online service is optional and requires an account.",
 	"repository":"https://github.com/gamedevware/charon-unity3d",
 	"author": {
-		"name" : "GameDevWare, Denis Zykov",
+		"name" : "GameDevWare",
 		"email" : "support@gamedevware.com",
 		"url" : "https://gamedevware.com/"
 	},

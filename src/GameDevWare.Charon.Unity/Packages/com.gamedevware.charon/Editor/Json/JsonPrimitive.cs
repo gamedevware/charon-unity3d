@@ -243,10 +243,6 @@ namespace GameDevWare.Charon.Editor.Json
 				{
 					return new Version((string)Convert.ChangeType(value, typeof(string), CultureInfo.InvariantCulture));
 				}
-				else if (type == typeof(SemanticVersion))
-				{
-					return new SemanticVersion((string)Convert.ChangeType(value, typeof(string), CultureInfo.InvariantCulture));
-				}
 				else if (type == typeof(DateTime))
 				{
 					return DateTime.Parse((string)Convert.ChangeType(value, typeof(string), CultureInfo.InvariantCulture), CultureInfo.InvariantCulture,

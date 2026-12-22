@@ -21,7 +21,6 @@
 */
 
 using System.IO;
-using System.Reflection;
 using System.Threading;
 using GameDevWare.Charon.Editor.Cli;
 using GameDevWare.Charon.Editor.Routines;
@@ -173,41 +172,13 @@ namespace GameDevWare.Charon.Editor
 		[MenuItem("Tools/Charon/Check for Updates...", false, 28)]
 		public static void CheckUpdates()
 		{
-#if UNITY_2021_3_OR_NEWER
 			UnityEditor.PackageManager.UI.Window.Open("com.gamedevware.charon");
-#else
-			var packageManagerWindowType = typeof(PackageManagerExtensions).Assembly.GetType("UnityEditor.PackageManager.UI.PackageManagerWindow", throwOnError: true);
-			var openWindowMethod = packageManagerWindowType.GetMethod("OpenPackageManager", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
-			openWindowMethod.Invoke(null, new object[] { "com.gamedevware.charon" });
-#endif
 		}
 
 		[MenuItem("Tools/Charon/Settings...", false, 31)]
 		private static void ShowSettings()
 		{
-#if UNITY_2022_3_OR_NEWER
 			SettingsService.OpenProjectSettings("Project/Charon");
-			return;
-#else
-			var preferencesWindowType = typeof(EditorApplication).Assembly.GetType("UnityEditor.PreferencesWindow", throwOnError: false, ignoreCase: true);
-			var settingsWindowType = typeof(EditorApplication).Assembly.GetType("UnityEditor.SettingsWindow", throwOnError: false, ignoreCase: true);
-			if (preferencesWindowType != null)
-			{
-				var settingsWindow = EditorWindow.GetWindow(preferencesWindowType);
-				settingsWindow.Show();
-				settingsWindow.Focus();
-			}
-			else if (settingsWindowType != null)
-			{
-				var settingsWindow = EditorWindow.GetWindow(settingsWindowType);
-				settingsWindow.Show();
-				settingsWindow.Focus();
-			}
-			else
-			{
-				CharonEditorModule.Instance.Logger.Log(LogType.Warning, "Unable to locate preferences window. Please open it manually 'Edit -> Preferences...'.");
-			}
-#endif
 		}
 
 		[MenuItem("Assets/Create/Game Data")]
@@ -215,17 +186,15 @@ namespace GameDevWare.Charon.Editor
 		{
 			if (!CreateGameDataAssetCheck()) return;
 
-			if (!TryGetActiveFolderPath(out var currentFolderPath))
-			{
-				currentFolderPath = "Assets";
-			}
-
 			var currentFolder = default(UnityObject);
 			if (Selection.assetGUIDs.Length > 0)
 			{
 				currentFolder = AssetDatabase.LoadAssetAtPath<UnityObject>(AssetDatabase.GUIDToAssetPath(Selection.assetGUIDs[0]));
 			}
-			currentFolder ??= AssetDatabase.LoadAssetAtPath<UnityObject>(currentFolderPath);
+			if (currentFolder == null)
+			{
+				currentFolder = AssetDatabase.LoadAssetAtPath<UnityObject>("Assets");
+			}
 
 			CreateGameDataWindow.ShowAsync(currentFolder).LogFaultAsAssert();
 		}
@@ -237,28 +206,7 @@ namespace GameDevWare.Charon.Editor
 
 		internal static void FocusConsoleWindow()
 		{
-			var consoleWindowType = typeof(SceneView).Assembly.GetType("UnityEditor.ConsoleWindow", throwOnError: false);
-			if (consoleWindowType == null)
-				return;
-
-			var consoleWindow = EditorWindow.GetWindow(consoleWindowType);
-			if (consoleWindow != null)
-				consoleWindow.Focus();
-		}
-
-		private static bool TryGetActiveFolderPath(out string path)
-		{
-			var tryGetActiveFolderPath = typeof(ProjectWindowUtil).GetMethod( "TryGetActiveFolderPath", BindingFlags.Static | BindingFlags.NonPublic );
-			if (tryGetActiveFolderPath == null)
-			{
-				path = null;
-				return false;
-			}
-
-			var args = new object[] { null };
-			var found = (bool)tryGetActiveFolderPath.Invoke( null, args );
-			path = (string)args[0];
-			return found;
+			EditorApplication.ExecuteMenuItem("Window/General/Console");
 		}
 	}
 }

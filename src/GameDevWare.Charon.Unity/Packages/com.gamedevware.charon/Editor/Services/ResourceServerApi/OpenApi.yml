@@ -7,6 +7,10 @@ info:
         - Game data publishing
         - Formula type management
         - Asset management
+
+
+        Every request should have an "Origin" header with the address of an editor page opened from Unity.
+        Requests with any other origin, or without it, are rejected with 403 status code.
     contact:
         email: support@gamedevware.com
     license:

@@ -41,12 +41,15 @@ namespace GameDevWare.Charon.Editor.Services
 {
 	internal class UnityResourceServer : HttpMessageHandler
 	{
+		private const string ALLOWED_ORIGINS_SESSION_KEY = "GameDevWare.Charon.ResourceServer.AllowedOrigins";
+
 		private readonly FormulaTypeIndexer formulaTypeIndexer;
 		private readonly AssetIndexer assetIndexer;
 		private readonly CancellationTokenSource cancellationTokenSource;
 		private readonly CharonSettings settings;
 		private readonly CharonLogger logger;
 		private readonly TaskScheduler uiTaskScheduler;
+		private readonly OriginAllowList allowedOrigins;
 		private Task receiveTask;
 		private int isDisposed;
 
@@ -60,6 +63,7 @@ namespace GameDevWare.Charon.Editor.Services
 			this.cancellationTokenSource = new CancellationTokenSource();
 			this.formulaTypeIndexer = new FormulaTypeIndexer();
 			this.assetIndexer = new AssetIndexer();
+			this.allowedOrigins = new OriginAllowList();
 			this.Port = 10000 + Process.GetCurrentProcess().Id % 55000;
 			this.logger = logger;
 			this.receiveTask = Task.CompletedTask;
@@ -68,7 +72,21 @@ namespace GameDevWare.Charon.Editor.Services
 
 		public void Initialize()
 		{
+			// opened browser tabs survive domain reload, so should the list of allowed origins
+			this.allowedOrigins.Load(SessionState.GetString(ALLOWED_ORIGINS_SESSION_KEY, string.Empty));
+
 			this.receiveTask = this.ReceiveRequestsAsync(this.cancellationTokenSource.Token);
+		}
+
+		/// <summary>
+		/// Allow web pages from specified address to send requests to this server. Should be called from main thread.
+		/// </summary>
+		public void AllowOrigin(Uri address)
+		{
+			if (address == null) throw new ArgumentNullException(nameof(address));
+
+			this.allowedOrigins.Add(address);
+			SessionState.SetString(ALLOWED_ORIGINS_SESSION_KEY, this.allowedOrigins.Save());
 		}
 
 		private async Task ReceiveRequestsAsync(CancellationToken cancellationToken)
@@ -118,7 +136,12 @@ namespace GameDevWare.Charon.Editor.Services
 			this.logger.Log(LogType.Assert, $"Received [{request.Method}] {request.RequestUri.LocalPath} request.");
 
 			var localPath = request.RequestUri.LocalPath;
-			if (string.Equals(request.Method.Method, "OPTIONS", StringComparison.OrdinalIgnoreCase))
+			if (!this.allowedOrigins.IsAllowed(GetOrigin(request)))
+			{
+				// only pages opened by this plugin may access project's data and run commands
+				response = new HttpResponseMessage(HttpStatusCode.Forbidden) { RequestMessage = request };
+			}
+			else if (string.Equals(request.Method.Method, "OPTIONS", StringComparison.OrdinalIgnoreCase))
 			{
 				response = await this.OnOptionsRequestAsync(request).ConfigureAwait(false);
 			}
@@ -361,14 +384,14 @@ namespace GameDevWare.Charon.Editor.Services
 			};
 		}
 
+		private static string GetOrigin(HttpRequestMessage request)
+		{
+			return request.Headers.TryGetValues("Origin", out var origins) ? origins.FirstOrDefault() : null;
+		}
 		private void AddCorsHeaders(HttpRequestMessage request, HttpResponseMessage responseMessage)
 		{
-			var origin = request.Headers.GetValues("Origin").FirstOrDefault();
-			if (string.IsNullOrEmpty(origin))
-			{
-				origin = "*";
-			}
-			responseMessage.Headers.Add("Access-Control-Allow-Origin", origin);
+			responseMessage.Headers.Add("Access-Control-Allow-Origin", GetOrigin(request));
+			responseMessage.Headers.Add("Vary", "Origin");
 			responseMessage.Headers.Add("Access-Control-Allow-Methods", "*");
 			responseMessage.Headers.Add("Access-Control-Allow-Headers", "*, Authorization");
 			responseMessage.Headers.Add("Access-Control-Max-Age", "60000");

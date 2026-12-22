@@ -22,7 +22,6 @@
 
 using System;
 using System.IO;
-using System.Security.Cryptography;
 using System.Text;
 using GameDevWare.Charon.Editor.Utils;
 using UnityEditor;
@@ -33,19 +32,16 @@ namespace GameDevWare.Charon.Editor.Services
 	public class KeyCryptoStorage
 	{
 		private readonly ILogger logger;
-		private const string MASTER_KEY_PROPERTY_NAME = "APIKeyStorageIV";
+		private const string MASTER_KEY_PROPERTY_NAME = "GameDevWare.Charon.APIKeyStorageMasterKey";
+		private const string LEGACY_MASTER_KEY_PROPERTY_NAME = "APIKeyStorageIV"; // Triple DES key used by versions 2026.3.4 and older
 
 		private readonly string baseDirectory;
 		private byte[] masterKey;
-		private readonly byte[] initializationVector;
 
 		public KeyCryptoStorage(ILogger logger)
 		{
 			this.logger = logger;
 			this.baseDirectory = Path.Combine(CharonFileUtils.LibraryCharonPath, "Keys");
-
-			this.masterKey = new byte[32];
-			this.initializationVector = Convert.FromBase64String("Much//LiKEs=");
 		}
 
 		public void Initialize()
@@ -65,12 +61,15 @@ namespace GameDevWare.Charon.Editor.Services
 					return null;
 				}
 
-				using (var fileStream = File.OpenRead(keyFileName))
-				using (var cryptoStream = this.CreateDecryptStream(fileStream))
-				using (var textStream = new StreamReader(cryptoStream, Encoding.UTF8))
+				var encryptedKey = File.ReadAllBytes(keyFileName);
+				if (ApiKeyCipher.IsEncrypted(encryptedKey))
 				{
-					return textStream.ReadToEnd().Trim('\0');
+					return ApiKeyCipher.Decrypt(encryptedKey, this.GetMasterKey());
 				}
+
+				var key = ApiKeyCipher.DecryptLegacy(encryptedKey, GetLegacyMasterKey());
+				this.StoreKey(host, key); // re-encrypt with current algorithm
+				return key;
 			}
 			catch (Exception error)
 			{
@@ -95,13 +94,7 @@ namespace GameDevWare.Charon.Editor.Services
 					Directory.CreateDirectory(this.baseDirectory);
 				}
 
-				using (var fileStream = File.Create(keyFileName))
-				using (var cryptoStream = this.CreateEncryptStream(fileStream))
-				using (var textStream = new StreamWriter(cryptoStream, Encoding.UTF8))
-				{
-					textStream.Write(key);
-					textStream.Flush();
-				}
+				File.WriteAllBytes(keyFileName, ApiKeyCipher.Encrypt(key, this.GetMasterKey()));
 
 				this.logger.Log(LogType.Assert, $"Successfully stored API Key for '{host}' host into file.");
 			}
@@ -130,29 +123,6 @@ namespace GameDevWare.Charon.Editor.Services
 			}
 		}
 
-		private CryptoStream CreateEncryptStream(Stream fileStream)
-		{
-			var tripleDes = TripleDES.Create();
-			tripleDes.Key = this.masterKey;
-			tripleDes.IV = this.initializationVector;
-			tripleDes.Mode = CipherMode.ECB;
-			tripleDes.Padding = PaddingMode.PKCS7;
-			var encryptStream = new CryptoStream(fileStream, tripleDes.CreateEncryptor(), CryptoStreamMode.Write);
-
-			return encryptStream;
-		}
-		private CryptoStream CreateDecryptStream(Stream fileStream)
-		{
-			var tripleDes = TripleDES.Create();
-			tripleDes.Key = this.masterKey;
-			tripleDes.IV = this.initializationVector;
-			tripleDes.Mode = CipherMode.ECB;
-			tripleDes.Padding = PaddingMode.PKCS7;
-			var decryptStream = new CryptoStream(fileStream, tripleDes.CreateDecryptor(), CryptoStreamMode.Read);
-
-			return decryptStream;
-		}
-
 		private string GetFileNameFor(Uri host)
 		{
 			var hostAndPort = new StringBuilder(host.GetComponents(UriComponents.HostAndPort | UriComponents.Path, UriFormat.SafeUnescaped));
@@ -167,45 +137,40 @@ namespace GameDevWare.Charon.Editor.Services
 			}
 			return hostAndPort.ToString();
 		}
+		private byte[] GetMasterKey()
+		{
+			return this.masterKey ?? throw new InvalidOperationException("API key storage is not initialized yet.");
+		}
+		private static byte[] GetLegacyMasterKey()
+		{
+			var base64Key = EditorPrefs.GetString(LEGACY_MASTER_KEY_PROPERTY_NAME, string.Empty);
+			if (string.IsNullOrEmpty(base64Key))
+			{
+				throw new InvalidOperationException("Master key for API keys stored by previous versions is missing.");
+			}
+			return Convert.FromBase64String(base64Key);
+		}
 		private byte[] InitializeMasterKey()
 		{
 			try
 			{
-				try
+				var savedKey = Convert.FromBase64String(EditorPrefs.GetString(MASTER_KEY_PROPERTY_NAME, string.Empty));
+				if (savedKey.Length == ApiKeyCipher.MASTER_KEY_SIZE)
 				{
-					var base64Key = EditorPrefs.HasKey(MASTER_KEY_PROPERTY_NAME) ? EditorPrefs.GetString(MASTER_KEY_PROPERTY_NAME) : string.Empty;
-					if (!string.IsNullOrEmpty(base64Key))
-					{
-						var key = Convert.FromBase64String(base64Key);
-						if (key.Length != 16 && key.Length != 24)
-						{
-							throw new InvalidOperationException("Invalid tripleDES key. Size should be 16 or 24 bytes.");
-						}
-						return key;
-					}
+					return savedKey;
 				}
-				catch
-				{
-					/* ignore errors */
-				}
-
-				this.logger.Log(LogType.Assert, "A new Master key for API keys is created.");
-
-				var random = RandomNumberGenerator.Create();
-				var newMasterKey = new byte[24];
-				random.GetNonZeroBytes(newMasterKey);
-
-				EditorApplication.update += this.SaveMasterKey;
-
-				return newMasterKey;
 			}
 			catch (Exception error)
 			{
 				this.logger.Log(LogType.Warning, "Master key from EditorPrefs initialization failed. Probably all stored API Keys will be lost.");
 				this.logger.Log(LogType.Warning, error);
-
-				return Guid.NewGuid().ToByteArray(); // random key
 			}
+
+			this.logger.Log(LogType.Assert, "A new Master key for API keys is created.");
+
+			EditorApplication.update += this.SaveMasterKey;
+
+			return ApiKeyCipher.CreateMasterKey();
 		}
 		private void SaveMasterKey()
 		{
@@ -216,7 +181,7 @@ namespace GameDevWare.Charon.Editor.Services
 				var base64NewKey = Convert.ToBase64String(this.masterKey);
 				EditorPrefs.SetString(MASTER_KEY_PROPERTY_NAME, base64NewKey);
 
-				this.logger.Log(LogType.Warning, "Master key for API keys saved to EditorPrefs.");
+				this.logger.Log(LogType.Assert, "Master key for API keys saved to EditorPrefs.");
 			}
 			catch (Exception error)
 			{
