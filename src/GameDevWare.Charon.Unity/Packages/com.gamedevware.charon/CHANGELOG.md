@@ -1,3 +1,12 @@
+# 2026.4.0
+- Added AI skills `charon-game-data` and `charon-schemas-and-code` for Unity AI Assistant and coding agents. See "AI Agents" in `README.md`.
+- Added `charon` commands for Unity CLI. Requires `com.unity.pipeline` package 1.1 or later, which is optional.
+- Added `GameDataOperations` class with operations on game data for AI agents and scripts.
+- Added `select` parameter to `CharonCli.ListDocumentsAsync`.
+- Failed download of game data during synchronization is now reported in the Console instead of being ignored.
+- API key prompt is not shown in batch mode anymore, where it blocked the Editor.
+- Error messages of the `dotnet-charon` tool keep their line breaks.
+
 # 2026.3.5
 - Local resource server accepts requests only from Charon editor pages opened from Unity. Pages opened from a bookmark or on another address should be re-opened from Unity.
 - API keys are now encrypted with AES-256 and HMAC-SHA256 instead of Triple DES. Previously stored API keys are converted on first use.

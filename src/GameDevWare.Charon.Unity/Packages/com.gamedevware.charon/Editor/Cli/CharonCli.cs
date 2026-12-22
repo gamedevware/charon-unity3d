@@ -410,6 +410,7 @@ namespace GameDevWare.Charon.Editor.Cli
 		/// <param name="take">Number of documents to take after 'skip' for output.</param>
 		/// <param name="logsVerbosity">The verbosity level of logs. Defaults to CharonLogLevel.Normal.</param>
 		/// <param name="configureTool">Optional configuration delegate for tool process.</param>
+		/// <param name="select">Names of properties to include in documents. All properties are included by default.</param>
 		/// <returns>The found documents.</returns>
 		public static async Task<JsonObject> ListDocumentsAsync
 		(
@@ -422,7 +423,8 @@ namespace GameDevWare.Charon.Editor.Cli
 			uint? skip = null,
 			uint? take = null,
 			CharonLogLevel? logsVerbosity = null,
-			Action<ToolRunOptions> configureTool = null
+			Action<ToolRunOptions> configureTool = null,
+			IReadOnlyList<string> select = null
 		)
 		{
 			if (gameDataUrl == null) throw new ArgumentNullException(nameof(gameDataUrl));
@@ -461,6 +463,7 @@ namespace GameDevWare.Charon.Editor.Cli
 					"--schema", schemaNameOrId,
 					filtersList,
 					sortersList,
+					select == null || select.Count == 0 ? EmptyParameters : new[] { "--select" }.Concat(select).ToArray(),
 					string.IsNullOrEmpty(path) ? EmptyParameters : new[] { "--path", path },
 					skip.GetValueOrDefault() == 0 ? EmptyParameters : new[] { "--skip", skip.ToString() },
 					take == null ? EmptyParameters : new[] { "--take", take.ToString() },

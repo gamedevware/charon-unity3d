@@ -76,7 +76,7 @@ namespace GameDevWare.Charon.Editor.Utils
 		}
 		public string GetErrorData()
 		{
-			return this.standardErrorBuffer == null ? null : this.standardErrorBuffer.ToString();
+			return this.standardErrorBuffer == null ? null : this.standardErrorBuffer.ToString().TrimEnd();
 		}
 
 		private void OnErrorDataReceived(object sender, DataReceivedEventArgs e)
@@ -93,7 +93,7 @@ namespace GameDevWare.Charon.Editor.Utils
 			}
 			else
 			{
-				this.standardErrorBuffer.Append(e.Data);
+				this.standardErrorBuffer.AppendLine(e.Data);
 			}
 		}
 		private void OnOutputDataReceived(object sender, DataReceivedEventArgs e)

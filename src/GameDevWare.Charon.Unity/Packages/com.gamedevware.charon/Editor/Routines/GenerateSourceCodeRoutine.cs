@@ -50,7 +50,12 @@ namespace GameDevWare.Charon.Editor.Routines
 			task.LogFaultAsError();
 			return task;
 		}
-		public static async Task RunInternalAsync(string[] paths, Action<string, float> progressCallback, CancellationToken cancellationToken)
+		public static Task RunInternalAsync(string[] paths, Action<string, float> progressCallback, CancellationToken cancellationToken)
+		{
+			return RunInternalAsync(paths, progressCallback, cancellationToken, failures: null);
+		}
+		/// <param name="failures">Receives messages about game data which was skipped or failed. These errors are logged and don't fail the task.</param>
+		internal static async Task RunInternalAsync(string[] paths, Action<string, float> progressCallback, CancellationToken cancellationToken, ICollection<string> failures)
 		{
 			paths ??= Array.ConvertAll(AssetDatabase.FindAssets("t:" + nameof(GameDataBase)), AssetDatabase.GUIDToAssetPath);
 
@@ -112,6 +117,7 @@ namespace GameDevWare.Charon.Editor.Routines
 						if (file.Length == 0)
 						{
 							logger.Log(LogType.Assert, $"Code generation was skipped for an empty file '{gameDataPath}'.");
+							failures?.Add($"File '{gameDataPath}' is empty.");
 							continue;
 						}
 					}
@@ -187,6 +193,7 @@ namespace GameDevWare.Charon.Editor.Routines
 					{
 						logger.Log(LogType.Error, string.Format(Resources.UI_UNITYPLUGIN_GENERATE_FAILED_DUE_ERRORS, gameDataPath, generationError.Unwrap().Message));
 						logger.Log(LogType.Error, generationError.Unwrap());
+						failures?.Add(generationError.Unwrap().Message);
 					}
 
 					forceReImportList.AddRange(Directory.GetFiles(codeGenerationPath, "*.cs").Select(CharonFileUtils.GetProjectRelativePath));

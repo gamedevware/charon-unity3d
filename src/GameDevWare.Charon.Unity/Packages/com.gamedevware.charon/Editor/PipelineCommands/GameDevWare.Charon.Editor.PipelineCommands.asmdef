@@ -1,0 +1,33 @@
+{
+	"name": "gamedevware-charon-editor-pipeline-commands",
+	"rootNamespace": "GameDevWare.Charon.Editor.PipelineCommands",
+	"references": [
+		"gamedevware-charon-editor",
+		"Unity.Pipeline.Attributes"
+	],
+	"includePlatforms": [
+		"Editor"
+	],
+	"excludePlatforms": [],
+	"allowUnsafeCode": false,
+	"overrideReferences": false,
+	"precompiledReferences": [],
+	"autoReferenced": false,
+	"defineConstraints": [
+		"CHARON_HAS_PIPELINE",
+		"JSON_NET_3_0_2_OR_NEWER"
+	],
+	"versionDefines": [
+		{
+			"name": "com.unity.pipeline",
+			"expression": "1.1.0",
+			"define": "CHARON_HAS_PIPELINE"
+		},
+		{
+			"name": "com.unity.nuget.newtonsoft-json",
+			"expression": "3.0.2",
+			"define": "JSON_NET_3_0_2_OR_NEWER"
+		}
+	],
+	"noEngineReferences": false
+}
