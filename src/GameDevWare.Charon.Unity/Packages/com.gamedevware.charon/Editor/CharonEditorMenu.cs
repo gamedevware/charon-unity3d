@@ -111,6 +111,26 @@ namespace GameDevWare.Charon.Editor
 			return !CharonEditorModule.Instance.Routines.IsRunning && !EditorApplication.isCompiling;
 		}
 
+		[MenuItem("Tools/Charon/Advanced/Install AI Skills for Coding Agents...", false, 9)]
+		private static void InstallAISkills()
+		{
+			var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(CharonEditorMenu).Assembly);
+			var packageDirectory = package?.resolvedPath ?? CharonFileUtils.PluginBasePath;
+			var agentDirectories = string.Join("\n", AISkillsInstaller.AgentSkillDirectories);
+
+			if (!EditorUtility.DisplayDialog("Install AI Skills",
+					"Skills teach coding agents to work with game data of this project. " +
+					$"Charon skills will be copied into these folders of the project, previous versions will be replaced:\n\n{agentDirectories}\n\n" +
+					"Unity AI Assistant doesn't need this, allow skills in 'Preferences -> AI -> Skills' instead.",
+					"Install", "Cancel"))
+			{
+				return;
+			}
+
+			var skills = AISkillsInstaller.Install(packageDirectory, Path.GetFullPath("./"));
+			Debug.Log($"Charon AI skills are installed: {string.Join(", ", skills)}.");
+		}
+
 		[MenuItem("Tools/Charon/Troubleshooting/Report Issue...", false, 11)]
 		private static void SendFeedback()
 		{

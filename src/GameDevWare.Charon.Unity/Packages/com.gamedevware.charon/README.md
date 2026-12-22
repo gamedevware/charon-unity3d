@@ -48,6 +48,18 @@ Installation from Unity Asset Store
 
 - [Working with the Plugin](https://gamedevware.github.io/charon/unity/overview.html#working-with-the-plugin)
 
+# AI Agents
+
+The plugin lets AI agents read, change and validate game data, change schemas, and generate source code. It has no AI model of its own and sends nothing to AI services: agents are installed, configured and paid for separately, and their providers' terms apply.
+
+- **Unity AI Assistant** (Unity 6): open **Preferences → AI → Skills** and allow `charon-game-data` and `charon-schemas-and-code`.
+- **Coding agents** (Claude Code, Codex, Cursor and others): run **Tools → Charon → Advanced → Install AI Skills for Coding Agents...**. It copies the skills into `.agents/skills` and `.claude/skills` of your project. Run it again after you update the plugin.
+- **Unity CLI**: install the `com.unity.pipeline` package 1.1 or later to get commands such as `unity command charon list_documents --schema Item`. Run `unity command charon list_files` to check it.
+- **C# scripts**: use the `GameDevWare.Charon.Editor.Cli.GameDataOperations` class.
+- **Without the Unity Editor**: use the [Charon MCP server](https://gamedevware.github.io/charon/advanced/mcp.html).
+
+Agents work without additional confirmation from the plugin, so keep game data under version control and review changes. If game data is connected to a server, agents use the API key stored in the project and change data on the server. The key itself is not shown to them.
+
 # Documentation
 
 [Charon Documentation](https://gamedevware.github.io/charon/) • [Unity Plugin Documentation](https://gamedevware.github.io/charon/unity/overview.html)

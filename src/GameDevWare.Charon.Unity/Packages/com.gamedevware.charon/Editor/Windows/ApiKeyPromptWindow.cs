@@ -291,6 +291,11 @@ namespace GameDevWare.Charon.Editor.Windows
 
 		public static Task ShowAsync(string expectedProjectId, string expectedProjectName, bool autoClose = true)
 		{
+			if (Application.isBatchMode)
+			{
+				return Task.CompletedTask; // nobody can answer, callers report missing API key
+			}
+
 			var taskCompletionSource = new TaskCompletionSource<object>();
 			var window = GetWindow<ApiKeyPromptWindow>(utility: true);
 

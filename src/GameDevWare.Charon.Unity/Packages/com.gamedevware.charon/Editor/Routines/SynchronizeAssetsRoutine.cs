@@ -21,6 +21,7 @@
 */
 
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -47,11 +48,12 @@ namespace GameDevWare.Charon.Editor.Routines
 
 		public static Task RunAsync(string[] paths = null, Action<string, float> progressCallback = null, CancellationToken cancellationToken = default)
 		{
-			var task = RunInternalAsync(paths, progressCallback, cancellationToken);
+			var task = RunInternalAsync(paths, progressCallback, cancellationToken, failures: null);
 			task.LogFaultAsError();
 			return task;
 		}
-		private static async Task RunInternalAsync(string[] paths, Action<string, float> progressCallback, CancellationToken cancellationToken)
+		/// <param name="failures">Receives messages about game data which was skipped or failed. These errors are logged and don't fail the task.</param>
+		internal static async Task RunInternalAsync(string[] paths, Action<string, float> progressCallback, CancellationToken cancellationToken, ICollection<string> failures)
 		{
 			paths ??= Array.ConvertAll(AssetDatabase.FindAssets("t:" + nameof(GameDataBase)), AssetDatabase.GUIDToAssetPath);
 
@@ -90,8 +92,18 @@ namespace GameDevWare.Charon.Editor.Routines
 					pathSpecificProgress?.Invoke(Resources.UI_UNITYPLUGIN_GENERATING_CODE_AND_ASSETS, 0.30f);
 
 					// synchronize with online service if required
-					await SynchronizeAssetIfNeededAsync(gameDataAssetPath, gameDataSettings, pathSpecificProgress?.Sub(0.30f, 0.50f), logger,
-						cancellationToken).IgnoreFault();
+					try
+					{
+						await SynchronizeAssetIfNeededAsync(gameDataAssetPath, gameDataSettings, pathSpecificProgress?.Sub(0.30f, 0.50f), logger,
+							cancellationToken).ConfigureAwait(true);
+					}
+					catch (Exception downloadError) when (!cancellationToken.IsCancellationRequested)
+					{
+						// continue with last downloaded game data
+						logger.Log(LogType.Warning, $"Failed to download game data for '{gameDataAssetPath}' from '{gameDataSettings.serverAddress}'. " +
+							$"Last downloaded data is used. {downloadError.Unwrap().Message}");
+						failures?.Add($"Failed to download game data from '{gameDataSettings.serverAddress}', last downloaded data is used. {downloadError.Unwrap().Message}");
+					}
 
 					pathSpecificProgress?.Invoke(null, 0.50f);
 
@@ -111,6 +123,7 @@ namespace GameDevWare.Charon.Editor.Routines
 					{
 						logger.Log(LogType.Error, string.Format(Resources.UI_UNITYPLUGIN_GENERATE_ASSET_CANT_FIND_GAMEDATA_CLASS, gameDataAssetClassName,
 							string.Join(", ", AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetName().Name))));
+						failures?.Add($"Class '{gameDataAssetClassName}' is not found. Generate source code and make sure that the project compiles.");
 						continue;
 					}
 
