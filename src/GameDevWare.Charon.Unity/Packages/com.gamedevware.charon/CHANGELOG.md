@@ -1,4 +1,10 @@
-# Unreleased
+# 2026.3.5
+- Local resource server accepts requests only from Charon editor pages opened from Unity. Pages opened from a bookmark or on another address should be re-opened from Unity.
+- API keys are now encrypted with AES-256 and HMAC-SHA256 instead of Triple DES. Previously stored API keys are converted on first use.
+- Removed usage of internal Unity Editor APIs.
+- "Create → Game Data" uses the `Assets` folder if nothing is selected.
+- Fixed wrong plugin version displayed in settings and in the asset Inspector window.
+- Added `Third-Party Notices.txt` and a list of used external tools and online services in `README.md`.
 - Fixed `OnBeforeLoad` extension method of generated asset class never being called. `OnBeforeSave` was called instead of it during loading.
 - Generated asset class now keeps previously saved and loaded game data when new data is invalid. `OnAfterSave` is now called after the new data is loaded.
 - Generated asset class no longer closes the stream passed to `TryLoad`.

@@ -313,6 +313,9 @@ namespace GameDevWare.Charon.Editor.Routines
 		{
 			var logger = CharonEditorModule.Instance.Logger;
 			var settings = CharonEditorModule.Instance.Settings;
+
+			CharonEditorModule.Instance.ResourceServer.AllowOrigin(navigateUrl);
+
 			switch (settings.EditorApplication)
 			{
 				case CharonEditorApplication.CustomBrowser:
