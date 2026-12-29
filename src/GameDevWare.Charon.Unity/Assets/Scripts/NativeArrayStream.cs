@@ -17,7 +17,7 @@ internal sealed class NativeArrayStream : Stream
 	/// <inheritdoc />
 	public override long Length => this.length;
 	/// <inheritdoc />
-	public override long Position { get => this.position; set => this.position = (int)Math.Max(0, Math.Max(this.Length, value)); }
+	public override long Position { get => this.position; set => this.position = (int)Math.Max(0, Math.Min(this.Length, value)); }
 
 	public NativeArrayStream(NativeArray<byte>.ReadOnly nativeArray)
 	{
@@ -47,7 +47,7 @@ internal sealed class NativeArrayStream : Stream
 		{
 			case SeekOrigin.Begin: this.Position = offset; break;
 			case SeekOrigin.Current: this.Position += offset; break;
-			case SeekOrigin.End: this.Position = this.Length - offset; break;
+			case SeekOrigin.End: this.Position = this.Length + offset; break;
 			default: throw new ArgumentOutOfRangeException(nameof(origin), origin, null);
 		}
 

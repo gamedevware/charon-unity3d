@@ -90,27 +90,30 @@ namespace Assets.Scripts
 
 			this.OnBeforeSave(ref gameDataStream, ref format);
 
-			this.format = format;
-			this.gameDataBytes = new byte[(int)gameDataStream.Length];
+			var newGameDataBytes = new byte[(int)gameDataStream.Length];
 			gameDataStream.Position = 0;
 
 			var offset = 0;
 			var read = 0;
-			while ((read = gameDataStream.Read(this.gameDataBytes, offset, this.gameDataBytes.Length - offset)) > 0 &&
-				offset < this.gameDataBytes.Length)
+			while ((read = gameDataStream.Read(newGameDataBytes, offset, newGameDataBytes.Length - offset)) > 0 &&
+				offset < newGameDataBytes.Length)
 			{
 				offset += read;
 			}
 
-			if (offset != this.gameDataBytes.Length) throw new InvalidOperationException("Failed to read whole stream into byte array.");
+			if (offset != newGameDataBytes.Length) throw new InvalidOperationException("Failed to read whole stream into byte array.");
+
+			// load first, so invalid data can't replace previously saved bytes
+			using var gameDataMemoryStream = new MemoryStream(newGameDataBytes, 0, newGameDataBytes.Length, writable: false);
+			if (!this.TryLoad(gameDataMemoryStream, format))
+			{
+				throw new InvalidOperationException(string.Format("Unknown file format '{0}'.", format));
+			}
+
+			this.format = format;
+			this.gameDataBytes = newGameDataBytes;
 
 			this.OnAfterSave();
-
-			using var gameDataMemoryStream = new MemoryStream(this.gameDataBytes, 0, this.gameDataBytes.Length, writable: false);
-			if (!this.TryLoad(gameDataMemoryStream, this.format))
-			{
-				throw new InvalidOperationException(string.Format("Unknown file format '{0}'.", this.format));
-			}
 		}
 
 		/// <inheritdoc />
@@ -118,25 +121,46 @@ namespace Assets.Scripts
 		{
 			if (gameDataStream == null) throw new ArgumentNullException(nameof(gameDataStream));
 
-			this.OnBeforeSave(ref gameDataStream, ref format);
-
+			var originalStream = gameDataStream;
+			var previousGameData = this.GameData;
 			var success = false;
-			switch (format)
+			try
 			{
-				case GameDataFormat.Json:
-					this.GameData = new Assets.Scripts.RpgGameData(gameDataStream, new Formatters.GameDataLoadOptions { Format = Formatters.GameDataFormat.Json });
-					success = true;
-					break;
-				case GameDataFormat.MessagePack:
-					this.GameData = new Assets.Scripts.RpgGameData(gameDataStream, new Formatters.GameDataLoadOptions { Format = Formatters.GameDataFormat.MessagePack });
-					success = true;
-					break;
-				default:
-					success = false;
-					break;
-			}
+				this.OnBeforeLoad(ref gameDataStream, ref format);
 
-			this.OnAfterLoad(ref success);
+				switch (format)
+				{
+					case GameDataFormat.Json:
+						this.GameData = new Assets.Scripts.RpgGameData(gameDataStream, new Formatters.GameDataLoadOptions { Format = Formatters.GameDataFormat.Json, LeaveStreamsOpen = true });
+						success = true;
+						break;
+					case GameDataFormat.MessagePack:
+						this.GameData = new Assets.Scripts.RpgGameData(gameDataStream, new Formatters.GameDataLoadOptions { Format = Formatters.GameDataFormat.MessagePack, LeaveStreamsOpen = true });
+						success = true;
+						break;
+					default:
+						success = false;
+						break;
+				}
+
+				this.OnAfterLoad(ref success);
+			}
+			catch
+			{
+				success = false;
+				throw;
+			}
+			finally
+			{
+				if (!success)
+				{
+					this.GameData = previousGameData; // keep last successfully loaded data
+				}
+				if (!ReferenceEquals(gameDataStream, originalStream))
+				{
+					gameDataStream?.Dispose(); // stream was replaced in OnBeforeLoad, the original one belongs to the caller
+				}
+			}
 			return success;
 		}
 
@@ -145,19 +169,31 @@ namespace Assets.Scripts
 		{
 			if (schemaNameOrId == null) throw new ArgumentNullException(nameof(schemaNameOrId));
 
-			return this.GameData.FindDocument(schemaNameOrId, id);
+			if (this.GameData == null || id == null)
+			{
+				return null;
+			}
+
+			try
+			{
+				return this.GameData.FindDocument(schemaNameOrId, id);
+			}
+			catch (Exception error) when (error is ArgumentException || error is FormatException || error is OverflowException)
+			{
+				return null; // unknown schema, missing document or id which can't be converted to the type of the schema's Id property
+			}
 		}
 		/// <inheritdoc />
 		public override IEnumerable<string> GetDocumentIds(string schemaNameOrId)
 		{
 			if (schemaNameOrId == null) throw new ArgumentNullException(nameof(schemaNameOrId));
 
-			return this.GameData.GetDocumentIds(schemaNameOrId);
+			return this.GameData?.GetDocumentIds(schemaNameOrId) ?? Array.Empty<string>();
 		}
 		/// <inheritdoc />
 		public override IEnumerable<string> GetDocumentSchemaNames()
 		{
-			return this.GameData.GetDocumentSchemaNames();
+			return this.GameData?.GetDocumentSchemaNames() ?? Array.Empty<string>();
 		}
 
 		/// <summary>
@@ -174,19 +210,22 @@ namespace Assets.Scripts
 
 		/// <summary>
 		/// Extension method invoked at the start of the <see cref="TryLoad"/> method.
+		/// Could be called outside the main thread during asset deserialization, so Unity API must not be used here.
 		/// </summary>
-		/// <param name="gameDataStream">The data stream used to load the asset. Must be a seekable stream with a known length.</param>
+		/// <param name="gameDataStream">The data stream used to load the asset. If replaced, the new stream is disposed after loading.</param>
 		/// <param name="format">The format of the game data stream.</param>
 		partial void OnBeforeLoad(ref Stream gameDataStream, ref GameDataFormat format);
 
 		/// <summary>
 		/// Extension method invoked at the end of the <see cref="TryLoad"/> method.
+		/// Could be called outside the main thread during asset deserialization, so Unity API must not be used here.
 		/// </summary>
 		/// <param name="success">A flag indicating whether the load operation was successful.</param>
 		partial void OnAfterLoad(ref bool success);
 
 		/// <summary>
-		/// Extension method invoked at the end of the <see cref="ISerializationCallbackReceiver.OnAfterDeserialize"/> method.
+		/// Extension method invoked at the start of the <see cref="ISerializationCallbackReceiver.OnAfterDeserialize"/> method, before game data is loaded.
+		/// Could be called outside the main thread, so Unity API must not be used here.
 		/// </summary>
 		partial void OnAfterDeserialize();
 

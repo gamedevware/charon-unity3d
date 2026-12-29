@@ -17,7 +17,8 @@ namespace Assets.Scripts
 		{
 			DontDestroyOnLoad(this);
 
-			this.CreateGameWorldAsync().ContinueWith(t =>
+			// cancelled when this object is destroyed or Play mode is stopped
+			this.CreateGameWorldAsync(this.destroyCancellationToken).ContinueWith(t =>
 				Debug.LogException(t.Exception),
 				CancellationToken.None,
 				TaskContinuationOptions.ExecuteSynchronously | TaskContinuationOptions.OnlyOnFaulted,
@@ -25,9 +26,26 @@ namespace Assets.Scripts
 			);
 		}
 
-		private async Task<RpgGameData> LoadGameDataFromStreamingAssetsAsync()
+		internal void Update()
+		{
+			// the asset replaces its GameData object on each reload (e.g. re-import in Unity Editor)
+			// so the game world should be re-created to not use outdated documents
+			if (this.World != null &&
+				this.gameDataAsset != null &&
+				this.gameDataAsset.GameData != null &&
+				!ReferenceEquals(this.gameDataAsset.GameData, this.GameData))
+			{
+				Debug.Log("Game data has been reloaded. Re-creating game world...");
+
+				this.GameData = this.gameDataAsset.GameData;
+				this.World = new GameWorld(this.GameData);
+			}
+		}
+
+		private async Task<RpgGameData> LoadGameDataFromStreamingAssetsAsync(CancellationToken cancellationToken)
 		{
 			await Task.Yield();
+			cancellationToken.ThrowIfCancellationRequested();
 
 			var gameDataLoadOptions = new Formatters.GameDataLoadOptions
 			{
@@ -48,6 +66,7 @@ namespace Assets.Scripts
 				while (!operation.isDone)
 				{
 					await Task.Yield(); // Await until done
+					cancellationToken.ThrowIfCancellationRequested();
 				}
 
 				if (request.result == UnityWebRequest.Result.Success)
@@ -68,15 +87,16 @@ namespace Assets.Scripts
 			}
 		}
 
-		private async Task CreateGameWorldAsync()
+		private async Task CreateGameWorldAsync(CancellationToken cancellationToken)
 		{
 			await Task.Yield();
+			cancellationToken.ThrowIfCancellationRequested();
 
 			if (this.gameDataAsset == null)
 			{
 				Debug.Log("Downloading game data from streaming assets...");
 
-				this.GameData = await this.LoadGameDataFromStreamingAssetsAsync();
+				this.GameData = await this.LoadGameDataFromStreamingAssetsAsync(cancellationToken);
 			}
 			else
 			{
