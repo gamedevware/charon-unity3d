@@ -23,7 +23,6 @@
 using System;
 using System.Linq;
 using JetBrains.Annotations;
-using UnityEditor;
 using UnityEngine;
 
 // ReSharper disable once SuspiciousTypeConversion.Global

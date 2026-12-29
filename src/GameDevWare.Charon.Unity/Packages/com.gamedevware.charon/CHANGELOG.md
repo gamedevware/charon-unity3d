@@ -1,3 +1,10 @@
+# Unreleased
+- Fixed `OnBeforeLoad` extension method of generated asset class never being called. `OnBeforeSave` was called instead of it during loading.
+- Generated asset class now keeps previously saved and loaded game data when new data is invalid. `OnAfterSave` is now called after the new data is loaded.
+- Generated asset class no longer closes the stream passed to `TryLoad`.
+- `FindGameDataDocumentById` of generated asset class now returns `null` for missing documents, and lookup methods no longer fail when game data is not loaded.
+- Fixed seeking in `NativeArrayStream` and handling of reloaded game data in the example project.
+
 # 2026.3.4
 - Fixed editor start on Unity 6.5
 - Fixed `Please use GetAssetPath(EntityId) with the EntityId parameter type instead.` compilation error on Unity 6.5
